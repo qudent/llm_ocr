@@ -21,3 +21,7 @@ output/path/to/input.pdf/imposed.pdf <- with the PDF's original OCR deleted, and
 - Unicode support (Georgian/Chinese should work fine)
 - quality control stage by sending the recognized thing to gemini again and asking whether it sees any errors or uncertainties, should be logged if yes
 - async openai client with backoff logic, progress bar (num queries fired, done, queue), rough token/cost estimation
+
+
+
+- env var OPENROUTER_API_KEY, read from .env or from env var
