@@ -62,7 +62,34 @@ async def get_structured_ocr(image: Image.Image) -> dict:
             }
         ],
         "temperature": 0.1,
-        "max_tokens": 4096
+        "max_tokens": 4096,
+        "structured_outputs": {
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "elements": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "type": {
+                                    "type": "string",
+                                    "enum": ["text", "image"]
+                                },
+                                "bbox": {
+                                    "type": "array",
+                                    "items": {"type": "number"}
+                                },
+                                "content": {"type": "string"},
+                                "description": {"type": "string"}
+                            },
+                            "required": ["type", "bbox"]
+                        }
+                    }
+                },
+                "required": ["elements"]
+            }
+        }
     }
 
     async with httpx.AsyncClient(timeout=120.0) as client:
