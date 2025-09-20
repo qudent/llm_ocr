@@ -36,7 +36,7 @@ async def get_structured_ocr(image: Image.Image) -> dict:
     }
 
     json_data = {
-        "model": "openai/gpt-4o-mini",
+        "model": "google/gemini-2.5-pro",
         "messages": [
             {
                 "role": "user",
@@ -51,10 +51,12 @@ async def get_structured_ocr(image: Image.Image) -> dict:
                         "type": "text",
                         "text": '''Analyze this page image and return a single JSON object containing a key "elements". 
                         The value should be an array of objects, where each object represents a distinct element on the page. 
-                        Preserve the reading order. For text blocks, use `{"type": "text", "content": "...", "bbox": [x1, y1, x2, y2]}`. 
-                        For mathematical formulas, use `{"type": "image", "description": "<LaTeX_representation>", "bbox": [x1, y1, x2, y2]}`. 
-                        For figures or complex diagrams, use `{"type": "image", "description": "<Detailed_description_of_the_figure>", "bbox": [x1, y1, x2, y2]}`. 
-                        The bounding box coordinates must be normalized from 0 to 1000.'''
+                        Preserve the reading order.
+                        - For text blocks, use `{"type": "text", "content": "...", "bbox": [x1, y1, x2, y2]}`. 
+                        - For mathematical formulas, use `{"type": "image", "description": "<LaTeX_representation>", "bbox": [x1, y1, x2, y2]}`. The LaTeX must be precise.
+                        - For figures or complex diagrams, use `{"type": "image", "description": "<Detailed_description_of_the_figure>", "bbox": [x1, y1, x2, y2]}`. The description must be exhaustive, aiming to reproduce the information in the figure entirely. It must include transcription of all text and symbols contained within the figure.
+                        The bounding box coordinates must be normalized from 0 to 1000.
+                        IMPORTANT: The output MUST be a single, valid JSON object. Pay careful attention to escaping backslashes (e.g., `\\` for a single backslash in LaTeX) to avoid errors.'''
                     }
                 ]
             }
@@ -93,7 +95,7 @@ async def get_markdown_from_ocr(image: Image.Image, ocr_data: dict) -> str:
     }
 
     json_data = {
-        "model": "openai/gpt-4o-mini",
+        "model": "google/gemini-2.5-pro",
         "messages": [
             {
                 "role": "user",
@@ -123,4 +125,4 @@ async def get_markdown_from_ocr(image: Image.Image, ocr_data: dict) -> str:
         response.raise_for_status()
         
         # Extract the markdown content from the response
-        return response.json()['choices'][0]['message']['content']
+        return response.json()
