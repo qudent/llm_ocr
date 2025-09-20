@@ -2,6 +2,7 @@
 import os
 import asyncio
 import click
+import json
 from tqdm import tqdm
 
 from src.utils import pdf_to_image
@@ -16,7 +17,16 @@ async def process_page(pdf_path, page_num, output_dir, quality_check):
         image = pdf_to_image(pdf_path, page_num)
 
         # Get structured OCR data
-        ocr_data = await get_structured_ocr(image)
+        api_response = await get_structured_ocr(image)
+        
+        # The JSON is in a string in the content, need to parse it
+        content_string = api_response['choices'][0]['message']['content']
+        # Clean up the string in case it's wrapped in markdown backticks
+        if content_string.startswith("```json"):
+            content_string = content_string[7:-4]
+        
+        ocr_data = json.loads(content_string)
+
 
         # Get markdown from OCR data
         markdown = await get_markdown_from_ocr(image, ocr_data)
@@ -36,6 +46,8 @@ async def process_page(pdf_path, page_num, output_dir, quality_check):
         pictures_output_dir = os.path.join(output_dir, 'pictures')
         extract_images(image, ocr_data, pictures_output_dir)
 
+        # Add page number for sorting later
+        ocr_data['page_num'] = page_num
         return ocr_data
     except Exception as e:
         click.echo(f"Error processing page {page_num + 1}: {e}", err=True)

@@ -1,5 +1,5 @@
 import os
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 def create_output_structure(output_dir: str, pdf_path: str) -> str:
     """Creates the output directory structure for a given PDF.
@@ -30,6 +30,14 @@ def draw_overlay(image: Image.Image, ocr_data: dict) -> Image.Image:
     """
     overlay_image = image.copy()
     draw = ImageDraw.Draw(overlay_image, 'RGBA')
+    
+    try:
+        # Use a default font
+        font = ImageFont.load_default()
+    except IOError:
+        # Fallback if default font is not found
+        font = ImageFont.truetype("sans-serif.ttf", 10)
+
 
     for element in ocr_data.get('elements', []):
         bbox = element.get('bbox')
@@ -44,10 +52,17 @@ def draw_overlay(image: Image.Image, ocr_data: dict) -> Image.Image:
 
         element_type = element.get('type', 'text')
         color = (255, 0, 0, 128)  # Red for text
+        label = "Type: text"
         if element_type == 'image':
             color = (0, 0, 255, 128)  # Blue for images
+            description = element.get('description', 'No description')
+            label = f"Type: image\nDesc: {description[:30]}..."
+
 
         draw.rectangle([x1, y1, x2, y2], outline=color, fill=color)
+        # Add a label
+        draw.text((x1 + 5, y1 + 5), label, fill="black", font=font)
+
 
     return overlay_image
 
