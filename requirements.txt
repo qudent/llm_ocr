@@ -1,3 +1,5 @@
 python-dotenv
 PyMuPDF
 Pillow
+httpx
+backoff
