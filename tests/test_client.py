@@ -32,10 +32,9 @@ async def main():
         assert isinstance(api_response, dict)
         # The JSON is now in a string in the content, need to parse it
         content_string = api_response['choices'][0]['message']['content']
-        # Clean up the string in case it's wrapped in markdown backticks
-        if content_string.startswith("```json"):
-            content_string = content_string[7:-4]
-
+        
+        # When response_format is used, the content is the JSON object itself,
+        # but it's returned as a string representation of the object.
         ocr_result = json.loads(content_string)
 
         assert 'elements' in ocr_result
@@ -44,8 +43,12 @@ async def main():
 
         # Now test the markdown generation
         print("Generating Markdown from OCR data...")
-        markdown_output = await get_markdown_from_ocr(image, ocr_result)
+        markdown_response = await get_markdown_from_ocr(image, ocr_result)
         
+        assert isinstance(markdown_response, dict)
+        # The markdown content is in the 'content' of the first choice's message
+        markdown_output = markdown_response['choices'][0]['message']['content']
+
         assert isinstance(markdown_output, str)
         assert len(markdown_output) > 0
         

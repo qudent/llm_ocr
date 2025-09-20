@@ -42,54 +42,58 @@ async def get_structured_ocr(image: Image.Image) -> dict:
                 "role": "user",
                 "content": [
                     {
-                        "type": "image_url",
-                        "image_url": {
-                            "url": f"data:image/png;base64,{img_base64}"
-                        }
-                    },
-                    {
                         "type": "text",
                         "text": '''Analyze this page image and return a single JSON object containing a key "elements". 
                         The value should be an array of objects, where each object represents a distinct element on the page. 
                         Preserve the reading order.
-                        - For text blocks, use `{"type": "text", "content": "...", "bbox": [x1, y1, x2, y2]}`. 
-                        - For mathematical formulas, use `{"type": "image", "description": "<LaTeX_representation>", "bbox": [x1, y1, x2, y2]}`. The LaTeX must be precise.
-                        - For figures or complex diagrams, use `{"type": "image", "description": "<Detailed_description_of_the_figure>", "bbox": [x1, y1, x2, y2]}`. The description must be exhaustive, aiming to reproduce the information in the figure entirely. It must include transcription of all text and symbols contained within the figure.
+                        - For text blocks, use `{"type": "text", "content": "...", "box_2d": [x1, y1, x2, y2]}`. 
+                        - For mathematical formulas, use `{"type": "image", "description": "<LaTeX_representation>", "box_2d": [x1, y1, x2, y2]}`. The LaTeX must be precise.
+                        - For figures or complex diagrams, use `{"type": "image", "description": "<Detailed_description_of_the_figure>", "box_2d": [x1, y1, x2, y2]}`. The description must be exhaustive, aiming to reproduce the information in the figure entirely. It must include transcription of all text and symbols contained within the figure.
                         The bounding box coordinates must be normalized from 0 to 1000.
                         IMPORTANT: The output MUST be a single, valid JSON object. Pay careful attention to escaping backslashes (e.g., `\\` for a single backslash in LaTeX) to avoid errors.'''
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:image/png;base64,{img_base64}"
+                        }
                     }
                 ]
             }
         ],
-        "temperature": 0.1,
-        "max_tokens": 4096,
-        "structured_outputs": {
-            "schema": {
-                "type": "object",
-                "properties": {
-                    "elements": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "type": {
-                                    "type": "string",
-                                    "enum": ["text", "image"]
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "ocr_schema",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "elements": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "enum": ["text", "image"]
+                                    },
+                                    "box_2d": {
+                                        "type": "array",
+                                        "items": {"type": "number"}
+                                    },
+                                    "content": {"type": "string"},
+                                    "description": {"type": "string"}
                                 },
-                                "bbox": {
-                                    "type": "array",
-                                    "items": {"type": "number"}
-                                },
-                                "content": {"type": "string"},
-                                "description": {"type": "string"}
-                            },
-                            "required": ["type", "bbox"]
+                                "required": ["type", "box_2d"]
+                            }
                         }
-                    }
-                },
-                "required": ["elements"]
+                    },
+                    "required": ["elements"]
+                }
             }
-        }
+        },
+        "temperature": 0.1
     }
 
     async with httpx.AsyncClient(timeout=120.0) as client:

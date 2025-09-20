@@ -25,15 +25,13 @@ async def process_page(pdf_path, page_num, output_dir, quality_check):
 
         # The JSON is in a string in the content, need to parse it
         content_string = api_response_ocr['choices'][0]['message']['content']
-        # Clean up the string in case it's wrapped in markdown backticks
-        if content_string.startswith("```json"):
-            content_string = content_string[7:-4]
         
         try:
             ocr_data = json.loads(content_string)
         except json.JSONDecodeError as e:
             click.echo(f"Error decoding JSON for page {page_num + 1}: {e}", err=True)
             click.echo(f"Problematic string: {content_string[:200]}...", err=True)
+            click.echo(f"Full API Response: {api_response_ocr}", err=True)
             return None, None
 
 
