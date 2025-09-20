@@ -12,7 +12,7 @@ def test_pdf_conversion():
     print("Testing PDF conversion...")
     
     # Correctly resolve the path to the main project's 'tests' directory
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
     pdf1_path = os.path.join(project_root, 'tests', 'Piesebi_1948_cut.pdf')
     pdf2_path = os.path.join(project_root, 'tests', '1702.00268v1_cut.pdf')
 

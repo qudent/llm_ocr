@@ -71,6 +71,56 @@ async def get_structured_ocr(image: Image.Image) -> dict:
 @backoff.on_exception(backoff.expo, httpx.RequestError, max_tries=3)
 async def get_markdown_from_ocr(image: Image.Image, ocr_data: dict) -> str:
     """Uses the initial OCR data and the image to generate a clean Markdown document."""
-    # This function will be implemented in a later stage as it depends on the output of the first call.
-    # For now, it returns a placeholder.
-    return "# Markdown Reconstruction (Placeholder)\n\nThis feature will be implemented later."
+    
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    img_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
+
+    # Prepare the OCR data as a string for the prompt
+    ocr_text_elements = []
+    for element in ocr_data.get('elements', []):
+        if element.get('type') == 'text':
+            ocr_text_elements.append(element.get('content', ''))
+        elif element.get('type') == 'image':
+            # Placeholder for images that will be extracted later
+            ocr_text_elements.append(f"[Image: {element.get('description', 'No description')}]")
+    
+    ocr_content = "\n".join(ocr_text_elements)
+
+    headers = {
+        "Authorization": f"Bearer {API_KEY}",
+        "Content-Type": "application/json"
+    }
+
+    json_data = {
+        "model": "openai/gpt-4o-mini",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:image/png;base64,{img_base64}"
+                        }
+                    },
+                    {
+                        "type": "text",
+                        "text": f'''The following text and image descriptions were extracted from the attached image. 
+                        Please reconstruct the original page content in a clean, well-formatted Markdown document.
+                        Preserve the original structure, headings, lists, and paragraphs.
+                        Extracted Content:\n{ocr_content}'''
+                    }
+                ]
+            }
+        ],
+        "temperature": 0.1,
+        "max_tokens": 4096
+    }
+
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        response = await client.post(API_URL, headers=headers, json=json_data)
+        response.raise_for_status()
+        
+        # Extract the markdown content from the response
+        return response.json()['choices'][0]['message']['content']

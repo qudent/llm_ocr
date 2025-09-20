@@ -7,7 +7,7 @@ import json
 # Add src directory to path to import client and utils
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../src')))
 
-from client import get_structured_ocr
+from client import get_structured_ocr, get_markdown_from_ocr
 from utils import pdf_to_image # Temporarily copied for testing
 
 async def main():
@@ -15,7 +15,7 @@ async def main():
     print("Testing API client...")
 
     # Path to the math PDF
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
     pdf_path = os.path.join(project_root, 'tests', '1702.00268v1_cut.pdf')
 
     assert os.path.exists(pdf_path), f"Test PDF not found at {pdf_path}"
@@ -41,6 +41,20 @@ async def main():
         assert 'elements' in ocr_result
         
         print("Successfully received and parsed structured OCR response.")
+
+        # Now test the markdown generation
+        print("Generating Markdown from OCR data...")
+        markdown_output = await get_markdown_from_ocr(image, ocr_result)
+        
+        assert isinstance(markdown_output, str)
+        assert len(markdown_output) > 0
+        
+        print("Successfully generated Markdown.")
+        # Optional: Print the markdown for manual inspection
+        # print("\n--- Generated Markdown ---\n")
+        # print(markdown_output)
+        # print("\n--------------------------\n")
+
 
     except Exception as e:
         print(f"An error occurred during the API call: {e}")
