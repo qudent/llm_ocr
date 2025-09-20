@@ -3,3 +3,5 @@ PyMuPDF
 Pillow
 httpx
 backoff
+click
+tqdm
