@@ -1,18 +1,18 @@
 import os
 import sys
 import asyncio
-
 import json
+from PIL import Image
 
 # Add src directory to path to import client and utils
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../src')))
 
-from client import get_structured_ocr, get_markdown_from_ocr
-from utils import pdf_to_image # Temporarily copied for testing
+from client import get_ocr_and_markdown
+from utils import pdf_to_image
 
 async def main():
     """Main function to run the async test."""
-    print("Testing API client...")
+    print("Testing API client with single-query refactor...")
 
     # Path to the math PDF
     project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -24,48 +24,42 @@ async def main():
     print(f"Converting page 0 of {os.path.basename(pdf_path)} to an image...")
     image = pdf_to_image(pdf_path, page_num=0, dpi=150)
 
-    # Call the OCR function
-    print("Sending image to Gemini for OCR... (This may take a moment)")
-    try:
-        api_response = await get_structured_ocr(image)
-        
-        assert isinstance(api_response, dict)
-        # The JSON is now in a string in the content, need to parse it
-        content_string = api_response['choices'][0]['message']['content']
-        
-        # When response_format is used, the content is the JSON object itself,
-        # but it's returned as a string representation of the object.
-        ocr_result = json.loads(content_string)
+    # Call the combined OCR and Markdown function
+    print("Sending image to Gemini for combined OCR and Markdown... (This may take a moment)")
+    max_retries = 3
+    for attempt in range(max_retries):
+        try:
+            api_response = await get_ocr_and_markdown(image)
+            
+            assert isinstance(api_response, dict)
+            
+            content_string = api_response['choices'][0]['message']['content']
+            if not content_string:
+                raise ValueError("API returned empty content string")
 
-        assert 'elements' in ocr_result
-        
-        print("Successfully received and parsed structured OCR response.")
+            combined_result = json.loads(content_string)
 
-        # Now test the markdown generation
-        print("Generating Markdown from OCR data...")
-        markdown_response = await get_markdown_from_ocr(image, ocr_result)
-        
-        assert isinstance(markdown_response, dict)
-        # The markdown content is in the 'content' of the first choice's message
-        markdown_output = markdown_response['choices'][0]['message']['content']
+            assert 'elements' in combined_result
+            assert 'markdown' in combined_result
+            
+            assert isinstance(combined_result['elements'], list)
+            assert isinstance(combined_result['markdown'], str)
+            assert len(combined_result['markdown']) > 0
+            
+            print("Successfully received and parsed combined OCR and Markdown response.")
+            # If successful, break the loop
+            break
 
-        assert isinstance(markdown_output, str)
-        assert len(markdown_output) > 0
-        
-        print("Successfully generated Markdown.")
-        # Optional: Print the markdown for manual inspection
-        # print("\n--- Generated Markdown ---\n")
-        # print(markdown_output)
-        # print("\n--------------------------\n")
+        except (AssertionError, json.JSONDecodeError, ValueError) as e:
+            print(f"Attempt {attempt + 1}/{max_retries} failed: {e}")
+            if attempt + 1 == max_retries:
+                print(f"An error occurred during the API call: {e}")
+                if 'api_response' in locals() and hasattr(api_response, 'text'):
+                    print("Response content:", api_response.text)
+                assert False, "API call failed after multiple retries"
+            await asyncio.sleep(2 ** attempt) # Exponential backoff
 
-
-    except Exception as e:
-        print(f"An error occurred during the API call: {e}")
-        if hasattr(e, 'response'):
-            print("Response content:", e.response.text)
-        assert False, "API call failed"
-
-    print("\nAPI client test passed.")
+    print("\nAPI client refactor test passed.")
 
 if __name__ == "__main__":
     asyncio.run(main())

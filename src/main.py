@@ -6,70 +6,69 @@ import json
 from tqdm import tqdm
 
 from src.utils import pdf_to_image
-from src.client import get_structured_ocr, get_markdown_from_ocr
+from src.client import get_ocr_and_markdown
 from src.processing import create_output_structure, draw_overlay, extract_images
 from src.reconstruction import create_imposed_pdf, assemble_jsonl
 
 async def process_page(pdf_path, page_num, output_dir, quality_check):
     """Processes a single page of a PDF."""
-    try:
-        # Convert PDF page to image
-        image = pdf_to_image(pdf_path, page_num)
-
-        # Get structured OCR data
-        api_response_ocr = await get_structured_ocr(image)
-        
-        if not api_response_ocr or 'choices' not in api_response_ocr or not api_response_ocr['choices']:
-            click.echo(f"Error: Invalid API response for page {page_num + 1}", err=True)
-            return None, None
-
-        # The JSON is in a string in the content, need to parse it
-        content_string = api_response_ocr['choices'][0]['message']['content']
-        
+    max_retries = 3
+    for attempt in range(max_retries):
         try:
-            ocr_data = json.loads(content_string)
-        except json.JSONDecodeError as e:
-            click.echo(f"Error decoding JSON for page {page_num + 1}: {e}", err=True)
-            click.echo(f"Problematic string: {content_string[:200]}...", err=True)
-            click.echo(f"Full API Response: {api_response_ocr}", err=True)
-            return None, None
+            # Convert PDF page to image
+            image = pdf_to_image(pdf_path, page_num)
 
+            # Get structured OCR and markdown in a single call
+            api_response = await get_ocr_and_markdown(image)
+            
+            if not api_response or 'choices' not in api_response or not api_response['choices']:
+                raise ValueError("Invalid API response structure")
 
-        # Get markdown from OCR data
-        api_response_md = await get_markdown_from_ocr(image, ocr_data)
-        markdown = api_response_md['choices'][0]['message']['content']
+            content_string = api_response['choices'][0]['message']['content']
+            
+            if not content_string:
+                raise ValueError("API returned empty content string")
 
+            combined_data = json.loads(content_string)
+            ocr_data = combined_data.get('elements')
+            markdown = combined_data.get('markdown')
 
-        page_output_dir = os.path.join(output_dir, 'pages')
-        
-        # Save markdown
-        with open(os.path.join(page_output_dir, f'page_{page_num + 1}.md'), 'w') as f:
-            f.write(markdown)
+            if ocr_data is None or markdown is None:
+                raise ValueError("Missing 'elements' or 'markdown' in JSON response")
 
-        # Quality check: save overlay image
-        if quality_check:
-            overlay_image = draw_overlay(image, ocr_data)
-            overlay_image.save(os.path.join(page_output_dir, f'page_{page_num + 1}_overlay.png'))
+            # Add page number for sorting later
+            ocr_data_dict = {'elements': ocr_data, 'page_num': page_num}
 
-        # Extract images
-        pictures_output_dir = os.path.join(output_dir, 'pictures')
-        extract_images(image, ocr_data, pictures_output_dir)
+            page_output_dir = os.path.join(output_dir, 'pages')
+            
+            # Save markdown
+            with open(os.path.join(page_output_dir, f'page_{page_num + 1}.md'), 'w') as f:
+                f.write(markdown)
 
-        # Add page number for sorting later
-        ocr_data['page_num'] = page_num
-        
-        # Aggregate token usage
-        usage_ocr = api_response_ocr.get('usage', {'prompt_tokens': 0, 'completion_tokens': 0})
-        usage_md = api_response_md.get('usage', {'prompt_tokens': 0, 'completion_tokens': 0})
-        total_usage = {
-            'prompt_tokens': usage_ocr['prompt_tokens'] + usage_md['prompt_tokens'],
-            'completion_tokens': usage_ocr['completion_tokens'] + usage_md['completion_tokens']
-        }
+            # Quality check: save overlay image
+            if quality_check:
+                overlay_image = draw_overlay(image, ocr_data_dict)
+                overlay_image.save(os.path.join(page_output_dir, f'page_{page_num + 1}_overlay.png'))
 
-        return ocr_data, total_usage
-    except Exception as e:
-        click.echo(f"An unexpected error occurred processing page {page_num + 1}: {e}", err=True)
-        return None, None
+            # Extract images
+            pictures_output_dir = os.path.join(output_dir, 'pictures')
+            extract_images(image, ocr_data_dict, pictures_output_dir)
+            
+            # Aggregate token usage
+            usage = api_response.get('usage', {'prompt_tokens': 0, 'completion_tokens': 0})
+
+            return ocr_data_dict, usage
+
+        except (json.JSONDecodeError, ValueError, AttributeError) as e:
+            click.echo(f"Attempt {attempt + 1}/{max_retries} failed for page {page_num + 1}: {e}", err=True)
+            if attempt + 1 == max_retries:
+                click.echo(f"Final attempt failed for page {page_num + 1}.", err=True)
+                if 'api_response' in locals():
+                    click.echo(f"Full API Response: {api_response}", err=True)
+                return None, None
+            await asyncio.sleep(2 ** attempt) # Exponential backoff
+
+    return None, None
 
 def display_cost_summary(total_tokens, num_pages):
     """Calculates and displays the estimated cost."""

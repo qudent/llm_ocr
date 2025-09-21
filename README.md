@@ -1,27 +1,76 @@
-1. Takes a PDF (or folder) as command line argument
-2. sends a screenshot of every page, with variable resolution, to gemini 2.5 pro via openrouter, with a command to output a jsonl with recognized text and bounding boxes. specifies a reasonable json schema and structured output. resolution is optional command line argument.
+# LLM OCR
 
-note gemini outputs bounding box coordinates in 0-100 
-3. replicates the directory structure: path/to/input.pdf gets processed to
+This project uses a Large Language Model (LLM) to perform Optical Character Recognition (OCR) on PDF files. It extracts text and images, reconstructs the document in Markdown, and creates a searchable PDF with an invisible text layer.
 
-output/path/to/input.pdf/original.pdf
-output/path/to/input.pdf/pages/<page_number>.png
-output/path/to/input.pdf/pages/<page_number>.png
-output/path/to/input.pdf/pages/<page_number>-overlap.png -- with the OCRed text overlapped transparently, boxes marked
-output/path/to/input.pdf/pages/<page_number>-ocr.jsonl -- jsonl OCR of the text
-output/path/to/input.pdf/pages/<page_number>-pictures/picture<i>.png -- extracted pictures for the worst case (if some part of the page can't be well-represented by text/markdown/mermaid...)
-output/path/to/input.pdf/pages/<page_number>-ocr.md -- jsonl combined to a coherent text that replicates the page, should include latex, references to the <page_number>-pictures/picture<i>.png etc. diagrams etc if helpful, in the worst case links to pictures
- referred to by the md file -- jsonl combined to a coherent text that replicates the page, should include latex, mermaid diagrams etc if helpful, link to pictures
-output/path/to/input.pdf/ocr-json.jsonl -- with page numbers
-output/path/to/input.pdf/imposed.pdf <- with the PDF's original OCR deleted, and replaced by the generated OCR imposed.
+## Features
 
-- prompt contains instructions:
-    - formulas should be turned into latex
-    - formulas should be turned into 
-- Unicode support (Georgian/Chinese should work fine)
-- quality control stage by sending the recognized thing to gemini again and asking whether it sees any errors or uncertainties, should be logged if yes
-- async openai client with backoff logic, progress bar (num queries fired, done, queue), rough token/cost estimation
+-   **High-Quality OCR:** Leverages the power of Gemini 2.5 Pro via OpenRouter to accurately extract text, descriptions of figures, and LaTeX equations.
+-   **Markdown Reconstruction:** Generates a clean, readable Markdown version of each page.
+-   **Searchable PDF:** Creates a copy of the original PDF with an invisible, searchable text layer, so you can easily find and copy content.
+-   **Image Extraction:** Automatically crops and saves all figures and images from the PDF.
+-   **Quality Control:** An optional flag (`--quality-check`) generates images with bounding box overlays to visually inspect the OCR accuracy.
+-   **Cost Estimation:** Provides a cost estimate for the LLM calls based on token usage.
+-   **Async Processing:** Processes PDF pages in parallel for faster results.
 
+## Setup
 
+1.  **Clone the repository:**
+    ```bash
+    git clone <repository-url>
+    cd llm_ocr
+    ```
 
-- env var OPENROUTER_API_KEY, read from .env or from env var
+2.  **Create a virtual environment:**
+    ```bash
+    python -m venv .venv
+    source .venv/bin/activate
+    ```
+
+3.  **Install dependencies:**
+    ```bash
+    uv pip install -r requirements.txt
+    ```
+
+4.  **Set up your API key:**
+    -   Create a file named `.env` in the project root.
+    -   Add your OpenRouter API key to the file:
+        ```
+        OPENROUTER_API_KEY="your_api_key_here"
+        ```
+
+## Usage
+
+Run the tool from the command line, providing the path to your PDF file.
+
+```bash
+python src/main.py /path/to/your/document.pdf
+```
+
+### Options
+
+-   `-o, --output-dir`: Specify a custom directory to save the output files. Defaults to `./output`.
+-   `-q, --quality-check`: Generate overlay images with bounding boxes for each page to help you visually verify the OCR quality.
+
+### Example
+
+```bash
+python src/main.py tests/Piesebi_1948_cut.pdf --quality-check
+```
+
+## Output Structure
+
+The tool will create a directory structure like this:
+
+```
+output/
+└───your_document_name/
+    ├───imposed.pdf         # Searchable PDF
+    ├───ocr-data.jsonl      # Raw structured data
+    ├───pages/
+    │   ├───page_1.md
+    │   ├───page_1_overlay.png  # (if --quality-check is used)
+    │   └───...
+    └───pictures/
+        ├───picture-1.png
+        └───...
+```
