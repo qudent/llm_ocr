@@ -72,9 +72,9 @@ async def process_page(pdf_path, page_num, output_dir, quality_check):
 
 def display_cost_summary(total_tokens, num_pages):
     """Calculates and displays the estimated cost."""
-    # Pricing for google/gemini-2.5-pro as of Sep 2025
-    cost_per_million_input = 1.25
-    cost_per_million_output = 10.00
+    # TODO: Replace with up-to-date pricing for qwen/qwen3-vl-235b-a22b-instruct.
+    cost_per_million_input = 0.25
+    cost_per_million_output = 0.75
 
     input_tokens = total_tokens['prompt_tokens']
     output_tokens = total_tokens['completion_tokens']
@@ -84,7 +84,7 @@ def display_cost_summary(total_tokens, num_pages):
     total_cost = input_cost + output_cost
 
     click.echo("\n--- Cost Estimation ---")
-    click.echo(f"Model: google/gemini-2.5-pro")
+    click.echo(f"Model: qwen/qwen3-vl-235b-a22b-instruct")
     click.echo(f"Pages processed: {num_pages}")
     click.echo(f"Total Input Tokens:  {input_tokens:,}")
     click.echo(f"Total Output Tokens: {output_tokens:,}")

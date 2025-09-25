@@ -3,21 +3,21 @@ import httpx
 import backoff
 import base64
 import io
+import os
+from pathlib import Path
 from PIL import Image
 
-# Assuming load_api_key is available from a utils module once merged
-# For now, we will define it here for isolated development
-import os
 from dotenv import load_dotenv
 
-def load_api_key():
-    """Loads the OPENROUTER_API_KEY from .env or environment variables."""
-    # Go up three levels from src to the project root to find the .env file
-    dotenv_path = os.path.join(os.path.dirname(__file__), '..', '..', '..', '.env')
+
+def load_api_key() -> str:
+    """Loads the OPENROUTER_API_KEY from .env (project root) or env vars."""
+    project_root = Path(__file__).resolve().parent.parent
+    dotenv_path = project_root / '.env'
     load_dotenv(dotenv_path=dotenv_path)
     api_key = os.getenv("OPENROUTER_API_KEY")
     if not api_key:
-        raise ValueError("OPENROUTER_API_KEY not found. Make sure it's in your .env file.")
+        raise ValueError("OPENROUTER_API_KEY not found. Ensure it's set in .env or the environment.")
     return api_key
 
 API_KEY = load_api_key()
@@ -25,10 +25,7 @@ API_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 @backoff.on_exception(backoff.expo, httpx.RequestError, max_tries=5)
 async def get_ocr_and_markdown(image: Image.Image) -> dict:
-    """
-    Sends an image to Gemini for both OCR structure analysis and Markdown reconstruction
-    in a single query.
-    """
+    """Send an image to Qwen3 VL 235B A22B Instruct for OCR + Markdown in one call."""
     
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
@@ -55,6 +52,7 @@ IMPORTANT: The output MUST be a single, valid JSON object conforming to the sche
             "properties": {
                 "elements": {
                     "type": "array",
+                    "minItems": 1,
                     "items": {
                         "type": "object",
                         "properties": {
@@ -68,6 +66,7 @@ IMPORTANT: The output MUST be a single, valid JSON object conforming to the sche
                 },
                 "markdown": {
                     "type": "string",
+                    "minLength": 1,
                     "description": "Full reconstructed Markdown content of the page."
                 }
             },
@@ -76,7 +75,7 @@ IMPORTANT: The output MUST be a single, valid JSON object conforming to the sche
     }
 
     json_data = {
-        "model": "google/gemini-2.5-pro",
+        "model": "qwen/qwen3-vl-235b-a22b-instruct",
         "messages": [
             {
                 "role": "user",

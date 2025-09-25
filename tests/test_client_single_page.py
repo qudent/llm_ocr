@@ -1,3 +1,5 @@
+"""Qwen integration test that processes only page 0 of the math fixture PDF."""
+
 import os
 import sys
 import asyncio
@@ -10,9 +12,9 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../s
 from client import get_ocr_and_markdown
 from utils import pdf_to_image
 
-async def main():
-    """Main function to run the async test."""
-    print("Testing API client with single-query refactor...")
+async def _run_single_page_test() -> None:
+    """Run the single-page Qwen client integration check."""
+    print("Testing API client with single-page Qwen query...")
 
     # Path to the math PDF
     project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -25,7 +27,7 @@ async def main():
     image = pdf_to_image(pdf_path, page_num=0, dpi=150)
 
     # Call the combined OCR and Markdown function
-    print("Sending image to Gemini for combined OCR and Markdown... (This may take a moment)")
+    print("Sending image to Qwen3 VL 235B A22B Instruct for combined OCR and Markdown... (This may take a moment)")
     max_retries = 3
     for attempt in range(max_retries):
         try:
@@ -59,7 +61,17 @@ async def main():
                 assert False, "API call failed after multiple retries"
             await asyncio.sleep(2 ** attempt) # Exponential backoff
 
-    print("\nAPI client refactor test passed.")
+    print("\nAPI client single-page test passed.")
+
+
+def run_single_page_test() -> None:
+    """Entry point used by the aggregated test suite."""
+    asyncio.run(_run_single_page_test())
+
+
+async def main():
+    """Retained CLI entry point for direct execution."""
+    await _run_single_page_test()
 
 if __name__ == "__main__":
     asyncio.run(main())

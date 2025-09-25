@@ -4,7 +4,7 @@ This project uses a Large Language Model (LLM) to perform Optical Character Reco
 
 ## Features
 
--   **High-Quality OCR:** Leverages the power of Gemini 2.5 Pro via OpenRouter to accurately extract text, descriptions of figures, and LaTeX equations.
+-   **High-Quality OCR:** Uses Qwen3 VL 235B A22B Instruct via OpenRouter to extract text, figures, and LaTeX with a single structured response.
 -   **Markdown Reconstruction:** Generates a clean, readable Markdown version of each page.
 -   **Searchable PDF:** Creates a copy of the original PDF with an invisible, searchable text layer, so you can easily find and copy content.
 -   **Image Extraction:** Automatically crops and saves all figures and images from the PDF.
@@ -51,11 +51,30 @@ python src/main.py /path/to/your/document.pdf
 -   `-o, --output-dir`: Specify a custom directory to save the output files. Defaults to `./output`.
 -   `-q, --quality-check`: Generate overlay images with bounding boxes for each page to help you visually verify the OCR quality.
 
-### Example
+### Examples
 
-```bash
-python src/main.py tests/Piesebi_1948_cut.pdf --quality-check
-```
+-   Process a single PDF with overlays:
+    ```bash
+    python src/main.py tests/Piesebi_1948_cut.pdf --quality-check
+    ```
+-   Process the math sample PDF without overlays:
+    ```bash
+    python src/main.py tests/1702.00268v1_cut.pdf -o output/1702
+    ```
+
+## Tests
+
+Run the script-style tests from the project root with the virtual environment activated.
+
+-   Single-page Qwen smoke test (one API call against page 0 of `tests/1702.00268v1_cut.pdf`):
+    ```bash
+    python tests/test_client_single_page.py
+    ```
+-   Full suite (iterates every `tests/test_*.py`, including the networked test):
+    ```bash
+    python tests/test_suite.py --all
+    ```
+-   Unit-only helpers (no network calls): `python tests/test_utils.py`, `python tests/test_processing.py`, `python tests/test_reconstruction.py`
 
 ## Output Structure
 

@@ -1,4 +1,4 @@
-Awesome request. Here’s a tight, end-to-end recipe for using OpenRouter with Gemini 2.5 from Python via the async OpenAI client, forcing structured outputs and extracting bounding boxes from images.
+Awesome request. Here’s a tight, end-to-end recipe for using OpenRouter with Qwen3 VL 235B A22B Instruct from Python via the async OpenAI client, forcing structured outputs and extracting bounding boxes from images.
 
 ⸻
 
@@ -26,11 +26,12 @@ OpenRouter is OpenAI-SDK compatible; you just set base_url and your OpenRouter k
 
 2) Pick the model
 
-On OpenRouter, Gemini 2.5 Pro’s slug is typically:
 
-MODEL = "google/gemini-2.5-pro"
+On OpenRouter, Qwen3 VL 235B A22B Instruct’s slug is typically:
 
-(You can confirm or choose other Gemini 2.5 variants on the model page.)  ￼
+MODEL = "qwen/qwen3-vl-235b-a22b-instruct"
+
+(You can confirm or choose other Qwen vision variants on the model page.)  ￼
 
 ⸻
 
@@ -53,7 +54,7 @@ OpenRouter supports OpenAI-style response_format: { type: "json_schema", json_sc
 We’ll ask for a strict JSON object containing an array of detections, where each detection includes:
 	•	label (string)
 	•	confidence (number 0–1)
-	•	box_2d (array of four numbers [y0, x0, y1, x1]), normalized 0–1000 as per Google’s Gemini image-understanding docs (we’ll convert to pixels later).  ￼
+	•	box_2d (array of four numbers [y0, x0, y1, x1]), normalized 0–1000 to match the pipeline’s expectations (we’ll convert to pixels later).  ￼
 
 ⸻
 
@@ -145,7 +146,7 @@ async def detect_bboxes_from_image(
 
 6) Convert normalized boxes → pixel coords
 
-Gemini’s bounding boxes are [y0, x0, y1, x1] with each value in 0..1000. Convert to integer pixels using the original image size.  ￼
+Bounding boxes are [y0, x0, y1, x1] with each value in 0..1000. Convert to integer pixels using the original image size.  ￼
 
 def normalized_to_pixels(box_2d: List[float], img_w: int, img_h: int):
     y0, x0, y1, x1 = box_2d
@@ -186,7 +187,7 @@ async def main():
 
 Notes, gotchas, and options
 	•	Model support for structured outputs: OpenRouter supports response_format for some providers/models. If a provider on the route doesn’t support it, the call can fail. Check the model page and, if needed, enable provider preferences with require_parameters: true so your request only hits providers that honor response_format.  ￼
-	•	Bounding boxes from Gemini: Google’s docs describe returning a list with box_2d normalized to 0..1000 (and sometimes masks). We used that convention here and enforced it with JSON Schema.  ￼
+	•	Bounding boxes from Qwen: the model returns regions in 0..1000 normalized coordinates, which we enforce with JSON Schema.
 	•	Image ordering: Put text before images in the message content for the best parsing reliability on OpenRouter.  ￼
 	•	Async client: AsyncOpenAI works with OpenRouter simply by setting base_url="https://openrouter.ai/api/v1".  ￼
 	•	Alternative: Responses API. OpenRouter’s primary path is Chat Completions; they also list a “Responses API (alpha)”. If you prefer client.responses.create, check their Responses docs first—capabilities may differ per model/provider.  ￼

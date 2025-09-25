@@ -18,10 +18,12 @@ This repository implements an async, CLI-based LLM OCR pipeline for PDFs using O
   - Fallback: `pip install -r requirements.txt`
 - Run CLI: `python src/main.py tests/Piesebi_1948_cut.pdf -q -o output`
 - Run tests (script-style):
-  - `python tests/test_utils.py`
-  - `python tests/test_processing.py`
-  - `python tests/test_reconstruction.py`
-  - `python tests/test_client.py` (requires `OPENROUTER_API_KEY`)
+  - Single-page Qwen smoke test: `python tests/test_client_single_page.py`
+  - Full suite runner: `python tests/test_suite.py --all`
+  - Individual unit helpers:
+    - `python tests/test_utils.py`
+    - `python tests/test_processing.py`
+    - `python tests/test_reconstruction.py`
 
 ## Coding Style & Naming Conventions
 - Python 3; 4-space indentation; PEP 8 style.
@@ -31,8 +33,11 @@ This repository implements an async, CLI-based LLM OCR pipeline for PDFs using O
 
 ## Testing Guidelines
 - Tests live in `tests/`, named `test_*.py` with simple `assert`s.
-- Aim to unit test pure helpers (`processing.py`, `reconstruction.py`, `utils.py`).
-- Avoid network in tests by default; API tests require `.env` with `OPENROUTER_API_KEY`.
+- `test_client_single_page.py` only exercises page 0 of `tests/1702.00268v1_cut.pdf` and issues a single OpenRouter call.
+- `test_processing.py` covers filesystem scaffolding, overlays, and image extraction with mocks; no network usage.
+- `test_reconstruction.py` validates imposed PDF generation and JSONL assembly using fixture PDFs.
+- `test_utils.py` checks PDF→image conversion and API key loading.
+- Avoid network in tests by default; only the single-page client test requires `.env` with `OPENROUTER_API_KEY`.
 
 ## Commit & Pull Request Guidelines
 - Follow Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, etc.
